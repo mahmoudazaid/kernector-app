@@ -40,11 +40,43 @@ docker compose exec api python -m presentation.cli.create_user --username admin
 # prompts for password (no --password flag)
 ```
 
-Grant workspace membership (required before the user can use the product). With an empty catalog this is membership only; they can create the first project after login:
+### System Admin role and permissions
+
+`system_admin` is a **system** role (not a workspace membership). It grants the full permission catalog, including `system.settings.manage` (System AI Settings). You cannot assign it via `grant_workspace_access`.
+
+**Bootstrap** the first enabled System Admin (omit `--actor` when none exist yet):
+
+```bash
+docker compose exec api python -m presentation.cli.grant_system_admin --username admin
+```
+
+**Grant another** System Admin with an enabled admin as `--actor`:
+
+```bash
+docker compose exec api python -m presentation.cli.grant_system_admin \
+  --username bob --actor admin
+```
+
+**Revoke** (blocked if the target is the final enabled System Admin):
+
+```bash
+docker compose exec api python -m presentation.cli.revoke_system_admin --username bob
+```
+
+Grant workspace membership (required before the user can use the product). With an empty catalog this is membership only; use `--role workspace_admin` so they can create the first project after login (or rely on System Admin permissions):
 
 ```bash
 docker compose exec api python -m presentation.cli.grant_workspace_access \
-  --username admin --all-existing-projects
+  --username admin --all-existing-projects --role workspace_admin
+```
+
+Typical first-operator sequence:
+
+```bash
+docker compose exec api python -m presentation.cli.create_user --username admin
+docker compose exec api python -m presentation.cli.grant_system_admin --username admin
+docker compose exec api python -m presentation.cli.grant_workspace_access \
+  --username admin --all-existing-projects --role workspace_admin
 ```
 
 Open http://localhost:3000 and sign in.
@@ -58,7 +90,8 @@ docker compose exec api python -m presentation.cli.grant_workspace_access \
 
 ## Create a project
 
-After sign-in, create a project in the UI, or via the Hub API:
+After sign-in, create a project in the UI, or via the Hub API.
+Creating projects requires `workspace.projects.manage` (`workspace_admin` or System Admin).
 
 ```bash
 COOKIE_JAR=$(mktemp)
