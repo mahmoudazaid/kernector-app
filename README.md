@@ -1,97 +1,60 @@
 # Kernector App
 
-Self-hosted Kernector stack (API, UI, MCP) using published images from GHCR.
+Self-hosted Kernector (API + UI + MCP) via Docker Compose.
 
-## Prerequisites
-
-- Docker Desktop or Docker Engine with Compose v2
-
-## Quick start (latest / stable)
+## 1. Start
 
 ```bash
 cp .env.example .env
 ```
 
-Set at least these in `.env` before first start:
+In `.env`, set:
 
-- `ADMIN_API_TOKEN` — Admin API / MCP BFF gate
-- `AUTH_CSRF_KEY` — long random string for auth CSRF
+- `ADMIN_API_TOKEN` — random secret
+- `AUTH_CSRF_KEY` — long random string
 
-Then pull and start:
+Then:
 
 ```bash
 docker compose up -d --pull always
 ```
 
-| Service | URL (default) |
+| Service | URL |
 | --- | --- |
 | UI | http://localhost:3000 |
 | API | http://localhost:8000 |
 | MCP | http://127.0.0.1:8100/mcp |
 
-Pin a release with `KERNECTOR_IMAGE_TAG=0.1.0` (default is `stable`).
+## 2. Create System Admin
 
-## Create System Admin
-
-Compose starts with an empty auth database and no public sign-up. Run these **inside the API container**:
+Compose starts with no users. Run these **inside the API container**:
 
 ```bash
-# 1. Create the user (prompts for password)
+# Create user (prompts for password)
 docker compose exec api python -m presentation.cli.create_user --username admin
 
-# 2. Make them System Admin
+# Make them System Admin
 docker compose exec api python -m presentation.cli.grant_system_admin --username admin
+```
 
-# 3. Grant workspace access (needed to create projects)
+Sign in at http://localhost:3000.
+
+## 3. Give access to all projects
+
+```bash
 docker compose exec api python -m presentation.cli.grant_workspace_access \
   --username admin --all-existing-projects --role workspace_admin
 ```
 
-Open http://localhost:3000 and sign in.
+This grants workspace membership and every project that exists **right now**.
+Re-run after you create new projects if the admin should see those too.
 
-> `grant_workspace_access` alone does **not** make a System Admin. Use `grant_system_admin` for that.
-
-## Create a project
-
-After sign-in, create a project in the UI (Projects), or via the Hub API:
+## Stop / update
 
 ```bash
-COOKIE_JAR=$(mktemp)
-curl -s -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
-  -X POST http://localhost:3000/api/v1/auth/login \
-  -H 'Content-Type: application/json' -H 'Origin: http://localhost:3000' \
-  -d '{"username":"admin","password":"<password>"}'
-
-curl -s -b "$COOKIE_JAR" -X POST http://localhost:3000/api/v1/projects \
-  -H 'Content-Type: application/json' \
-  -d '{"name":"Order Intake","slug":"order-intake"}'
+docker compose stop          # stop, keep data
+docker compose down          # remove containers, keep data
+docker compose up -d --pull always   # update images
 ```
 
-## Stop
-
-Stop containers (keeps data volume):
-
-```bash
-docker compose stop
-```
-
-Or remove containers (still keeps `kernector-data`):
-
-```bash
-docker compose down
-```
-
-**Warning:** `docker compose down -v` deletes the `kernector-data` volume and all local data.
-
-## Update
-
-```bash
-docker compose up -d --pull always
-```
-
-Reuses the existing volume and re-runs migrations.
-
-## Images
-
-- `ghcr.io/mahmoudazaid/kernector-api`
-- `ghcr.io/mahmoudazaid/kernector-web`
+**Warning:** `docker compose down -v` deletes all local data.
